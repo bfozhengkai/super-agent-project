@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07110d">
+  <meta name="description" content="纯 HTML、CSS 和 JavaScript 实现的经典贪吃蛇游戏。支持键盘与触屏操作，最高分保存在本地浏览器中。">
+  <title>贪吃蛇 · Classic Snake</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ccf56a'/%3E%3Cpath d='M15 42h26a8 8 0 0 0 0-16H27a7 7 0 0 1 0-14h9' fill='none' stroke='%23081510' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='12' r='3' fill='%23081510'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 17.5h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6h5"/>
+            <circle cx="17.3" cy="5.5" r="1.25" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1>贪吃蛇</h1>
+          <p>CLASSIC SNAKE</p>
+        </div>
+      </div>
+
+      <div class="scores" aria-label="分数">
+        <div class="score-card">
+          <span class="score-label">得分</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-card score-card--best">
+          <span class="score-label">
+            <svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" fill="currentColor"/>
+            </svg>
+            最高分
+          </span>
+          <span class="score-value" id="best">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="board-column" aria-label="游戏棋盘">
+        <div class="board-shell">
+          <div class="board-viewport" id="boardViewport">
+            <canvas id="board" role="img" aria-label="贪吃蛇棋盘，当前得分 0，最高分 0">
+              你的浏览器不支持 Canvas，请更换现代浏览器后再试。
+            </canvas>
+
+            <div class="overlay" id="overlay" data-state="ready" hidden>
+              <div class="overlay-card">
+                <p class="overlay-eyebrow" id="overlayEyebrow">READY</p>
+                <h2 id="overlayTitle">准备开吃</h2>
+                <p class="overlay-text" id="overlayText">方向键或 WASD 移动，空格开始。别撞墙，也别咬到自己。</p>
+                <p class="overlay-best" id="overlayBest" hidden>★ 新纪录</p>
+                <button class="btn btn-primary btn-overlay" id="overlayBtn" type="button">
+                  <span id="overlayBtnLabel">开始游戏</span>
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h13m0 0-5-5m5 5-5 5"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="stage-note">纯 HTML / CSS / JS · 无需安装与构建</p>
+      </section>
+
+      <aside class="side" aria-label="游戏控制与说明">
+        <section class="panel control-panel" aria-label="游戏操作">
+          <p class="panel-eyebrow">PLAY</p>
+          <div class="actions">
+            <button class="btn btn-primary" id="primaryBtn" type="button" data-mode="start">
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.2v13.6L19 12 8 5.2Z" fill="currentColor"/>
+              </svg>
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="7" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/>
+                <rect x="13.4" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/>
+              </svg>
+              <span id="primaryLabel">开始游戏</span>
+              <kbd class="btn-kbd">空格</kbd>
+            </button>
+            <button class="btn btn-ghost" id="restartBtn" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 11.5a8 8 0 1 1-2.35-6.06"/>
+                <path d="M20 4v5.6h-5.6"/>
+              </svg>
+              <span>重新开始</span>
+              <kbd class="btn-kbd">R</kbd>
+            </button>
+          </div>
+          <p class="storage-note" id="storageNote" hidden>当前浏览器无法写入本地存储，最高分仅在本页有效。</p>
+        </section>
+
+        <section class="panel dpad-panel" aria-label="触屏方向键">
+          <p class="panel-eyebrow">TOUCH</p>
+          <div class="dpad" id="dpad">
+            <button class="dpad-btn" type="button" data-dir="up" aria-label="向上" title="向上">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>
+            </button>
+            <button class="dpad-btn" type="button" data-dir="left" aria-label="向左" title="向左">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+            </button>
+            <div class="dpad-center" aria-hidden="true"></div>
+            <button class="dpad-btn" type="button" data-dir="right" aria-label="向右" title="向右">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+            </button>
+            <button class="dpad-btn" type="button" data-dir="down" aria-label="向下" title="向下">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg>
+            </button>
+          </div>
+          <p class="tip tip-center">也可以直接在棋盘上滑动转向</p>
+        </section>
+
+        <section class="panel guide-panel" aria-label="玩法说明">
+          <p class="panel-eyebrow">HOW TO PLAY</p>
+          <h2 class="panel-title">怎么玩</h2>
+          <dl class="key-list">
+            <div class="key-row">
+              <dt>移动</dt>
+              <dd><kbd>方向键</kbd><span class="key-or">/</span><kbd>WASD</kbd></dd>
+            </div>
+            <div class="key-row">
+              <dt>暂停</dt>
+              <dd><kbd>空格</kbd><kbd>P</kbd></dd>
+            </div>
+            <div class="key-row">
+              <dt>重开</dt>
+              <dd><kbd>R</kbd></dd>
+            </div>
+          </dl>
+          <p class="tip">吃掉果实得 10 分，每吃 5 个速度会更快一点。撞到墙壁或自己的身体就结束啦。</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>最高分保存在此浏览器（localStorage）</span>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <span>吃的每一口都算数</span>
+    </footer>
+
+    <div class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+    <noscript><p class="noscript">需要启用 JavaScript 才能游玩贪吃蛇。</p></noscript>
+  </div>
+</body>
+</html>
