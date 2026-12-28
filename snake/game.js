@@ -9,6 +9,9 @@
   const MIN_INTERVAL = 75;
   const SPEEDUP_PER_LEVEL = 4;
   const FOODS_PER_LEVEL = 5;
+  const GOLDEN_CHANCE = 0.18;
+  const GOLDEN_POINTS = 30;
+  const GOLDEN_LIFETIME = 30;
   const STORAGE_KEY = 'snake.highScore';
   const TAU = Math.PI * 2;
 
@@ -91,18 +94,18 @@
     ];
   }
 
-  function spawnFood() {
+  function spawnFood(snake, random = Math.random) {
     const occupied = new Set(snake.map((segment) => segment.y * GRID + segment.x));
     const freeCells = [];
     for (let index = 0; index < GRID * GRID; index += 1) {
       if (!occupied.has(index)) freeCells.push(index);
     }
-    if (freeCells.length === 0) {
-      food = null;
-      return;
-    }
-    const nextIndex = freeCells[Math.floor(Math.random() * freeCells.length)];
-    food = { x: nextIndex % GRID, y: Math.floor(nextIndex / GRID) };
+    if (freeCells.length === 0) return null;
+    const nextIndex = freeCells[Math.floor(random() * freeCells.length)];
+    const cell = { x: nextIndex % GRID, y: Math.floor(nextIndex / GRID) };
+    return random() < GOLDEN_CHANCE
+      ? { ...cell, kind: 'golden', stepsLeft: GOLDEN_LIFETIME }
+      : { ...cell, kind: 'normal' };
   }
 
   function resetRound() {
@@ -111,8 +114,7 @@
     direction = DIRECTIONS.right;
     directionQueue = [];
     snake = createInitialSnake();
-    food = null;
-    spawnFood();
+    food = spawnFood(snake);
     accumulator = 0;
     lastFrameTime = 0;
     elements.overlayBest.hidden = true;
@@ -166,56 +168,70 @@
     }
   }
 
+  function appendDirection(queue, currentDirection, nextDirection) {
+    const baseDirection = queue.length ? queue[queue.length - 1] : currentDirection;
+    if (baseDirection.x === nextDirection.x && baseDirection.y === nextDirection.y) return queue;
+    if (baseDirection.x === -nextDirection.x && baseDirection.y === -nextDirection.y) return queue;
+    return queue.length < 2 ? [...queue, nextDirection] : queue;
+  }
+
   function queueDirection(nextDirection) {
     if (state === 'ready') startGame();
     if (state !== 'playing') return;
-
-    const baseDirection = directionQueue.length
-      ? directionQueue[directionQueue.length - 1]
-      : direction;
-
-    if (baseDirection.x === nextDirection.x && baseDirection.y === nextDirection.y) return;
-    if (baseDirection.x === -nextDirection.x && baseDirection.y === -nextDirection.y) return;
-    if (directionQueue.length < 2) directionQueue.push(nextDirection);
+    directionQueue = appendDirection(directionQueue, direction, nextDirection);
   }
 
-  function getStepInterval() {
+  function getStepInterval(score) {
     const foodsEaten = Math.floor(score / POINTS_PER_FOOD);
     const level = Math.floor(foodsEaten / FOODS_PER_LEVEL);
     return Math.max(MIN_INTERVAL, START_INTERVAL - level * SPEEDUP_PER_LEVEL);
   }
 
-  function stepGame() {
-    if (directionQueue.length > 0) direction = directionQueue.shift();
-
+  function stepRound(round, random = Math.random) {
+    const queue = round.directionQueue;
+    const direction = queue.length > 0 ? queue[0] : round.direction;
+    const directionQueue = queue.length > 0 ? queue.slice(1) : queue;
+    const snake = round.snake;
     const head = snake[0];
     const nextHead = { x: head.x + direction.x, y: head.y + direction.y };
-
+    const result = { direction, directionQueue, snake, food: round.food, status: 'playing', ate: false, gained: 0 };
     if (nextHead.x < 0 || nextHead.x >= GRID || nextHead.y < 0 || nextHead.y >= GRID) {
-      endGame(false);
-      return;
+      result.status = 'over';
+      return result;
     }
-
+    const food = round.food;
     const willEat = food !== null && nextHead.x === food.x && nextHead.y === food.y;
     const bodyToCheck = willEat ? snake : snake.slice(0, -1);
     if (bodyToCheck.some((segment) => segment.x === nextHead.x && segment.y === nextHead.y)) {
-      endGame(false);
-      return;
+      result.status = 'over';
+      return result;
     }
-
-    snake.unshift(nextHead);
-
-    if (willEat) {
-      addScore(POINTS_PER_FOOD);
-      if (snake.length === GRID * GRID) {
-        food = null;
-        endGame(true);
-        return;
+    result.snake = [nextHead, ...snake];
+    if (!willEat) {
+      result.snake.pop();
+      if (food && food.kind === 'golden') {
+        const stepsLeft = food.stepsLeft - 1;
+        result.food = stepsLeft > 0 ? { ...food, stepsLeft } : { x: food.x, y: food.y, kind: 'normal' };
       }
-      spawnFood();
-    } else {
-      snake.pop();
+      return result;
     }
+    result.ate = true;
+    result.gained = food.kind === 'golden' ? GOLDEN_POINTS : POINTS_PER_FOOD;
+    if (result.snake.length === GRID * GRID) {
+      result.status = 'won';
+      result.food = null;
+    } else {
+      result.food = spawnFood(result.snake, random);
+    }
+    return result;
+  }
+
+  function stepGame() {
+    const result = stepRound({ snake, food, direction, directionQueue });
+    ({ direction, directionQueue, snake, food } = result);
+    if (result.status === 'over') return endGame(false);
+    if (result.ate) addScore(result.gained);
+    if (result.status === 'won') endGame(true);
   }
 
   /* ---------- Score & storage ---------- */
@@ -536,12 +552,13 @@
   function drawFood(context, cell, time) {
     const centerX = (food.x + 0.5) * cell;
     const centerY = (food.y + 0.5) * cell;
+    const golden = food.kind === 'golden';
     const pulse = reduceMotion ? 1 : 1 + Math.sin(time / 280) * 0.035;
     const radius = cell * 0.27 * pulse;
 
     context.save();
-    context.shadowColor = 'rgba(255, 119, 78, 0.55)';
-    context.shadowBlur = cell * 0.9;
+    context.shadowColor = golden ? 'rgba(255, 205, 70, 0.65)' : 'rgba(255, 119, 78, 0.55)';
+    context.shadowBlur = cell * (golden ? 1.15 : 0.9);
     const gradient = context.createRadialGradient(
       centerX - radius * 0.35,
       centerY - radius * 0.4,
@@ -550,9 +567,9 @@
       centerY,
       radius * 1.1,
     );
-    gradient.addColorStop(0, '#ffe0b0');
-    gradient.addColorStop(0.28, '#ff8d5e');
-    gradient.addColorStop(1, '#e7473c');
+    gradient.addColorStop(0, golden ? '#fff6c2' : '#ffe0b0');
+    gradient.addColorStop(0.28, golden ? '#ffd34d' : '#ff8d5e');
+    gradient.addColorStop(1, golden ? '#e09a12' : '#e7473c');
     context.beginPath();
     context.arc(centerX, centerY, radius, 0, TAU);
     context.fillStyle = gradient;
@@ -578,6 +595,19 @@
     );
     context.fillStyle = 'rgba(255, 255, 255, 0.5)';
     context.fill();
+
+    if (golden) {
+      const ratio = Math.max(0, Math.min(1, (food.stepsLeft ?? 0) / GOLDEN_LIFETIME));
+      const ringRadius = cell * 0.43;
+      context.save();
+      context.lineWidth = Math.max(2, cell * 0.07);
+      context.lineCap = 'round';
+      context.strokeStyle = '#ffe27a';
+      context.beginPath();
+      context.arc(centerX, centerY, ringRadius, -Math.PI / 2, -Math.PI / 2 + TAU * ratio);
+      context.stroke();
+      context.restore();
+    }
   }
 
   function draw(time) {
@@ -649,11 +679,11 @@
       lastFrameTime = time;
       accumulator += delta;
 
-      let interval = getStepInterval();
+      let interval = getStepInterval(score);
       while (accumulator >= interval && state === 'playing') {
         accumulator -= interval;
         stepGame();
-        interval = getStepInterval();
+        interval = getStepInterval(score);
       }
     } else {
       lastFrameTime = 0;
@@ -696,4 +726,9 @@
   }
 
   init();
+
+  if (typeof module === 'object' && module.exports) {
+    module.exports = { DIRECTIONS, POINTS_PER_FOOD, GOLDEN_POINTS, GOLDEN_LIFETIME, createInitialSnake,
+      spawnFood, appendDirection, getStepInterval, stepRound, loadHighScore };
+  }
 })();
