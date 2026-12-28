@@ -1,0 +1,23 @@
+name: Snake CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  snake-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run snake tests
+        run: |
+          if [ -f snake/test.mjs ]; then
+            node --version
+            node --test snake/test.mjs
+          else
+            echo "snake/test.mjs not found yet (v1 pending); skipping tests"
+          fi
