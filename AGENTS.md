@@ -41,5 +41,12 @@
 2. 用 `gh pr list` 和 `git log` 检查已有/进行中的改动，避免重复实现。
 3. 按 `MISSION.md` 路线图选择当前主题下价值最高、范围最小的一项；若 `snake/` 尚不存在，先完成 v1 基础版。
 4. 实现、补测试、运行 `node --test snake/test.mjs`，确认 diff ≤ 200 行且只修改允许的文件。
-5. 提交 PR（分支名 `agent/<worktree_name>`），PR 描述完整，然后报告 `ready`。
+5. 提交 PR：先用 Agent 的 `gh` 推送分支（`agent/<worktree_name>`），再用 `/home/administrator/.local/bin/gh-owner` 创建 PR（例如 `gh-owner pr create --repo bfozhengkai/super-agent-project --base main --head agent/<worktree_name> --title "<title>" --body "<body>"`），使 PR 作者为 `bfozhengkai`、对所有人可见；不要在 PR 标题或正文里 `@` Agent 账号。PR 描述完整，然后报告 `ready`。
 6. Delivery requirements 中定义了自动合并规则（merge CLI：`/home/administrator/.local/bin/gh-owner`）；超出允许范围或 CI 未通过时不要自动合并。
+
+## 重要：PR 由 `bfozhengkai` 创建
+
+本部署的 Agent 账号 `refercassey-tech` 目前被 GitHub 风控（其 PR 仅本人可见）。因此：
+- 代码提交和分支推送仍用 Agent 的 `gh`（`refercassey-tech`）；
+- **Pull Request 必须用 `gh-owner`（`bfozhengkai`）创建**，宿主已允许 `bfozhengkai` 从工单分支创建/更新 PR 并绑定工单；
+- 如果 `gh-owner pr create` 失败，报告 `blocked` 并附上具体错误，不要改用 Agent 账号开 PR。
